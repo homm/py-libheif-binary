@@ -39,7 +39,6 @@ cmake -S libheif -B build/native -G Ninja --preset release-noplugins \
     -DX265_LIBRARY="$prefix/lib/libx265.dll.a" -DAOM_LIBRARY="$prefix/lib/libaom.dll.a" \
     -DCMAKE_CXX_FLAGS_INIT="-include stdlib.h" \
     -DCMAKE_DLL_NAME_WITH_SOVERSION=OFF -DPLUGIN_DIRECTORY= \
-    -DCMAKE_DISABLE_FIND_PACKAGE_TIFF=ON \
     -DWITH_JPEG_ENCODER=ON -DWITH_JPEG_DECODER=ON 2>&1 | tee _configure.log
 bash "$root/tests/check-configure.sh" _configure.log
 cmake --build build/native
@@ -47,7 +46,8 @@ cmake --install build/native
 
 echo "$LIBHEIF_VERSION" > "$package/LIBVERSION"
 cp -R build/prefix/include "$package/"
-cp build/prefix/bin/{libheif.dll,heif-enc.exe,heif-dec.exe,heif-info.exe} "$package/bin/"
+cp build/prefix/bin/{libheif.dll,heif-enc.exe,heif-info.exe} "$package/bin/"
+cp build/prefix/bin/heif-convert.exe "$package/bin/heif-dec.exe"
 cp libheif/COPYING "$package/licenses/libheif-COPYING"
 
 # Generate a COFF import library for extensions built with MSVC.
