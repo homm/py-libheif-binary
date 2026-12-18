@@ -191,6 +191,10 @@ make -C windows PYTHON=/c/Python312/python.exe
 Run **Wheels** manually in GitHub Actions to build and test all platforms
 without publishing.
 
+Run it on `main` before tagging multiple libheif versions so the tag builds
+can reuse the Docker layers on Linux and the compiled codecs on macOS and
+Windows. Changing only the libheif version keeps the codec cache valid.
+
 For a release, push a new tag of the form `v<libheif version>.<revision>`.
 Use `LIBHEIF_VERSION` from `versions/libheif.env` and `REVISION` from `setup.py`.
 The same workflow builds, tests and attests four Linux wheels, one macOS

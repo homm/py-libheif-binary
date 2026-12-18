@@ -4,6 +4,13 @@ SHELL := /bin/bash
 PYTHON ?= python
 PLATFORM ?= $(shell "$(PYTHON)" -c 'import sysconfig; print(sysconfig.get_platform().replace("-", "_"))')
 
+.PHONY: codec-key
+codec-key:
+	@set -eo pipefail; { \
+		pacman -Q | grep "^$(MINGW_PACKAGE_PREFIX)-"; \
+		sha256sum codecs.sh ../versions/{x265,de265,aom,webp,libpng,libjpeg}.env; \
+	} | sha256sum | cut -d ' ' -f1
+
 .PHONY: wheel
 wheel:
 	@set -euo pipefail; \

@@ -95,6 +95,25 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Identify macOS codec build
+        id: codecs
+        run: |
+          key=$(make -s -C macos codec-key)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          key: codecs-${{ matrix.runner }}-${{ matrix.arch }}-${{ steps.codecs.outputs.key }}
+          path: |
+            macos/sources/*
+            !macos/sources/libheif-*
+            macos/build/x265-*
+            macos/build/de265-*
+            macos/build/aom-*
+            macos/build/sharpyuv-*
+            macos/build/libpng-*
+            macos/build/libjpeg-*
+
       - name: Build and test wheel
         run: make -C macos wheel
 
@@ -168,6 +187,20 @@ jobs:
           pacboy: >-
             clang:p binutils:p cmake:p ninja:p llvm-tools:p pkgconf:p zlib:p
             ${{ matrix.arch == 'x64' && 'nasm:p' || '' }}
+
+      - name: Identify Windows codec build
+        id: codecs
+        shell: msys2 {0}
+        run: |
+          set -e
+          key=$(make -s -C windows codec-key)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          key: codecs-${{ matrix.runner }}-${{ matrix.msystem }}-${{ steps.codecs.outputs.key }}
+          path: windows/build/${{ matrix.msystem }}
+
       - name: Build and test wheel
         shell: msys2 {0}
         env:
