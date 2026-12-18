@@ -245,15 +245,7 @@ build/libheif-$(LIBHEIF_VERSION).done: sources/libheif-$(LIBHEIF_VERSION).tar.gz
 		-DWITH_EXAMPLE_HEIF_VIEW=OFF \
 		-DBUILD_DOCUMENTATION=OFF \
 		. 2>&1 | tee _configure.log; \
-	grep -q 'Found PNG:' _configure.log; \
-	grep -q 'Found JPEG:' _configure.log; \
-	grep -q 'Found libsharpyuv:' _configure.log; \
-	grep -q "'jpegenc' as built-in backend" _configure.log; \
-	grep -q "'jpegdec' as built-in backend" _configure.log; \
-	grep -q "'x265' as built-in backend" _configure.log; \
-	grep -q "'libde265' as built-in backend" _configure.log; \
-	grep -q "'aomdec' as built-in backend" _configure.log; \
-	grep -q "'aomenc' as built-in backend" _configure.log; \
+	bash "$(abspath ../tests/check-configure.sh)" _configure.log; \
 	cmake --build build -j $(JOBS); \
 	cmake --install build; \
 	mkdir -p "$$target/share/licenses"; \
@@ -262,7 +254,7 @@ build/libheif-$(LIBHEIF_VERSION).done: sources/libheif-$(LIBHEIF_VERSION).tar.gz
 	printf '%s\n' "$(LIBHEIF_SHA256)" > "$$stamp"
 
 .PHONY: wheel
-wheel: build/libheif-$(LIBHEIF_VERSION).done | build/venv
+wheel: build/libheif-$(LIBHEIF_VERSION).done build/example.heic | build/venv
 	# Prepare package files.
 	@set -euo pipefail; \
 	$(prepare_prefix) \
@@ -301,13 +293,8 @@ wheel: build/libheif-$(LIBHEIF_VERSION).done | build/venv
 	mkdir -p ../dist; \
 	wheel pack build/wheel/unpacked/* -d ../dist
 
-	# Test the installed wheel in a fresh temporary environment.
-	@set -euo pipefail; \
-	smoke_venv=$$(mktemp -d); \
-	trap 'rm -rf "$$smoke_venv"' EXIT; \
-	python3 -m venv "$$smoke_venv"; \
-	source "$$smoke_venv/bin/activate"; \
-	pip install "../dist/$$(basename build/wheel/*.whl)"; \
-	tar -xOf sources/libheif-$(LIBHEIF_VERSION).tar.gz \
-		"libheif-$(LIBHEIF_VERSION)/examples/example.heic" > build/example.heic; \
-	python ../tests/smoke.py build/example.heic
+	bash ../tests/check-wheel.sh "../dist/$$(basename build/wheel/*.whl)" build/example.heic "$$(uname -m)"
+
+build/example.heic: sources/libheif-$(LIBHEIF_VERSION).tar.gz
+	mkdir -p build
+	tar -xOf "$<" "libheif-$(LIBHEIF_VERSION)/examples/example.heic" > "$@"

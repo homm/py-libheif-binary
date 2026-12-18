@@ -167,10 +167,13 @@ pip install --group dev
 make check
 ```
 
-To test an installed wheel, run the smoke test:
+To repeat the checks on an installed package in a disposable environment
+with a C compiler, run:
 
 ```sh
+python -m pip install cffi setuptools
 python tests/smoke.py /path/to/example.heic
+python tests/smoke_cffi.py
 ```
 
 Use `examples/example.heic` from the pinned libheif source release.
