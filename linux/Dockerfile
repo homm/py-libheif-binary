@@ -259,6 +259,7 @@ COPY --from=build-libjpeg /opt/usr/local/ /usr/local/
 RUN ldconfig || true
 
 WORKDIR /src/build
+COPY tests/check-configure.sh /tmp/
 
 RUN cmake --preset=release-noplugins \
         -DCMAKE_INSTALL_PREFIX=/usr/local \
@@ -270,15 +271,7 @@ RUN cmake --preset=release-noplugins \
         -DWITH_EXAMPLE_HEIF_VIEW=OFF \
         -DBUILD_DOCUMENTATION=OFF \
         .. 2>&1 | tee _configure.log \
-    && grep -q 'Found PNG:' _configure.log \
-    && grep -q 'Found JPEG:' _configure.log \
-    && grep -q 'Found libsharpyuv:' _configure.log \
-    && grep -q "'jpegenc' as built-in backend" _configure.log \
-    && grep -q "'jpegdec' as built-in backend" _configure.log \
-    && grep -q "'x265' as built-in backend" _configure.log \
-    && grep -q "'libde265' as built-in backend" _configure.log \
-    && grep -q "'aomdec' as built-in backend" _configure.log \
-    && grep -q "'aomenc' as built-in backend" _configure.log
+    && bash /tmp/check-configure.sh _configure.log
 
 RUN cmake --build . -j $(nproc) \
     && cmake --install . \
@@ -321,8 +314,10 @@ ARG BASE
 SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 WORKDIR /tmp
 COPY --from=build-libheif /wheelhouse/ /wheelhouse/
-COPY tests/smoke.py /tmp/smoke.py
+COPY tests/smoke.py tests/smoke_cffi.py tests/check-wheel.sh /tmp/
 COPY --from=build-libheif /src/examples/example.heic /tmp/example.heic
+
+RUN PYTHON=/opt/python/cp312-cp312/bin/python bash check-wheel.sh /wheelhouse/*.whl example.heic
 
 RUN interpreters=(/opt/python/cp39-cp39 /opt/python/cp314-cp314 /opt/python/cp314-cp314t) \
     && if [ "$BASE" = manylinux ]; then interpreters+=(/opt/python/pp*); fi \

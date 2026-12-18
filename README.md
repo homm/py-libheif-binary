@@ -11,13 +11,12 @@ It does not provide Python image objects or bindings to the full libheif API.
 Requires Python **3.6 or newer** and a wheel matching your operating system
 and architecture.
 
-| Platform | Minimum system requirement | Architectures | Python |
-| --- | --- | --- | --- |
-| Linux, glibc (`manylinux_2_28`) | glibc 2.28 | x86_64, aarch64 | 3.6+ |
-| Linux, musl (`musllinux_1_2`) | musl 1.2, including compatible Alpine Linux releases | x86_64, aarch64 | 3.6+ |
-| macOS | macOS 11 | x86_64, arm64; combined universal2 wheel | 3.6+ |
-
-Windows is not supported.
+| Platform | Minimum system requirement | Architectures |
+| --- | --- | --- |
+| Linux, glibc (`manylinux_2_28`) | glibc 2.28 (Ubuntu 18.10, Debian 10) | x86_64, aarch64 |
+| Linux, musl (`musllinux_1_2`) | musl 1.2 (Alpine 3.13) | x86_64, aarch64 |
+| macOS | macOS 11 | x86_64, arm64; combined universal2 wheel |
+| Windows | 64-bit | AMD64, ARM64 |
 
 Compatibility and test coverage are distinct:
 
@@ -26,6 +25,7 @@ Compatibility and test coverage are distinct:
 | Linux, glibc | CPython 3.9, 3.14 and 3.14 free-threaded; PyPy interpreters included in the build image |
 | Linux, musl | CPython 3.9, 3.14 and 3.14 free-threaded |
 | macOS, including both universal2 architectures | CPython 3.12 |
+| Windows, AMD64 and ARM64 | CPython 3.12 |
 
 
 ## Installation
@@ -66,7 +66,7 @@ ffi.set_source("_libheif", "#include <libheif/heif.h>", **get_build_config())
 `get_executable(name)` returns an absolute path to `heif-enc`, `heif-dec` or
 `heif-info`.
 
-On Linux and macOS, preload the bundled library before importing a Python
+Preload the bundled library before importing a Python
 extension linked against libheif:
 
 ```python
@@ -77,8 +77,9 @@ from your_package import _libheif_cffi
 ```
 
 Replace `your_package._libheif_cffi` with your extension module. Keep the returned
-`ctypes.CDLL` object alive until the extension has finished importing. The library
-is loaded with `RTLD_GLOBAL` so its symbols are available to linked extensions.
+`ctypes.CDLL` object alive until the extension has finished importing. Linux
+and macOS use `RTLD_GLOBAL`. Windows loads `bin/libheif.dll` alongside the
+codec DLLs and provides `lib/heif.lib` for MSVC.
 
 
 ## Command-line tools
@@ -100,7 +101,8 @@ heif-info --help
 ```
 
 By default, these commands start a Python wrapper that executes the native tool.
-To run them directly without starting Python, replace the wrappers in the
+On Windows, run the executables in `libheif_binary/bin` directly to bypass
+the wrappers. On Linux and macOS, replace the wrappers in the
 installed environment with relative symlinks:
 
 ```sh
@@ -114,7 +116,8 @@ Run it again after reinstalling or upgrading the package.
 ## Building wheels
 
 Run the following commands from the repository root. Wheels are saved in `dist/`.
-Dependency versions and source checksums are pinned in `versions/*.env`.
+All platforms build libheif and its codecs from the source archives pinned
+by version and SHA-256 in `versions/*.env`.
 
 ### Updating dependencies
 
@@ -155,7 +158,48 @@ Build with Python (3.12 tested) and the Xcode command-line tools:
 make -C macos
 ```
 
-The wheel targets the current architecture.
+The wheel targets the current architecture. To merge two wheels of the same
+version, place the arm64 and x86_64 wheels in `wheels/` at the repository root.
+On Apple Silicon with Rosetta and a universal2 Python, run:
+
+```sh
+make -C macos universal2
+make -C macos test-universal2 ARCH=arm64
+make -C macos test-universal2 ARCH=x86_64
+```
+
+The test targets also work with an existing universal2 wheel in `dist/`.
+
+### Windows
+
+Use MSYS2 CLANG64 for AMD64 or CLANGARM64 for ARM64. MSYS2 supplies the
+toolchain, runtime libraries and zlib. The build packages the locally
+compiled codec DLLs alongside libheif.
+In the matching MSYS2 shell, install the build dependencies and point Make
+at a native Windows Python interpreter. The CFFI test requires MSVC.
+
+```sh
+pacman -S --needed make curl tar perl diffutils pactoys
+pacboy -S --needed toolchain:p cmake:p ninja:p llvm:p pkgconf:p zlib:p
+if [ "$MSYSTEM" = CLANG64 ]; then pacboy -S --needed nasm:p; fi
+make -C windows PYTHON=/c/Python312/python.exe
+```
+
+
+## Releases
+
+Run **Wheels** manually in GitHub Actions to build and test all platforms
+without publishing.
+
+For a release, push a new tag of the form `v<libheif version>.<revision>`.
+Use `LIBHEIF_VERSION` from `versions/libheif.env` and `REVISION` from `setup.py`.
+The same workflow builds, tests and attests four Linux wheels, one macOS
+universal2 wheel and two Windows wheels. It checks the files against the
+tag before publishing them to PyPI. The individual macOS builds are used
+only to produce the universal2 wheel.
+
+Configure the PyPI trusted publisher for `homm/py-libheif-binary`,
+workflow `Wheels.yaml` and GitHub environment `pypi`.
 
 
 ## Testing
@@ -167,10 +211,15 @@ pip install --group dev
 make check
 ```
 
-To test an installed wheel, run the smoke test:
+All three platforms check the CMake configuration, test the installed wheel
+in an isolated environment and compile a CFFI extension against its headers.
+To repeat the checks on an installed package in a disposable environment
+with a C compiler, run:
 
 ```sh
+python -m pip install cffi setuptools
 python tests/smoke.py /path/to/example.heic
+python tests/smoke_cffi.py
 ```
 
 Use `examples/example.heic` from the pinned libheif source release.
@@ -196,6 +245,12 @@ installed package's `libheif_binary/licenses/` directory.
 
 
 ## Revisions
+
+### Revision 5
+
+- Add Windows wheels for AMD64 and ARM64.
+- Update libaom from 3.15.2 to 3.15.3.
+- Update libjpeg-turbo from 3.2.0 to 3.2.2.
 
 ### Revision 4
 

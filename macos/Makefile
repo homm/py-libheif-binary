@@ -7,7 +7,8 @@ export CFLAGS := -O3 -g0
 export CXXFLAGS := -O3 -g0
 include ../versions/*.env venv.env
 
-JOBS := $(shell sysctl -n hw.physicalcpu)
+JOBS = $(shell sysctl -n hw.physicalcpu)
+ARCH ?= $(shell uname -m)
 
 .PHONY: libs x264 x265 de265 aom sharpyuv libpng libjpeg libheif
 libs: x265 de265 aom sharpyuv libpng libjpeg
@@ -245,15 +246,7 @@ build/libheif-$(LIBHEIF_VERSION).done: sources/libheif-$(LIBHEIF_VERSION).tar.gz
 		-DWITH_EXAMPLE_HEIF_VIEW=OFF \
 		-DBUILD_DOCUMENTATION=OFF \
 		. 2>&1 | tee _configure.log; \
-	grep -q 'Found PNG:' _configure.log; \
-	grep -q 'Found JPEG:' _configure.log; \
-	grep -q 'Found libsharpyuv:' _configure.log; \
-	grep -q "'jpegenc' as built-in backend" _configure.log; \
-	grep -q "'jpegdec' as built-in backend" _configure.log; \
-	grep -q "'x265' as built-in backend" _configure.log; \
-	grep -q "'libde265' as built-in backend" _configure.log; \
-	grep -q "'aomdec' as built-in backend" _configure.log; \
-	grep -q "'aomenc' as built-in backend" _configure.log; \
+	bash "$(abspath ../tests/check-configure.sh)" _configure.log; \
 	cmake --build build -j $(JOBS); \
 	cmake --install build; \
 	mkdir -p "$$target/share/licenses"; \
@@ -262,7 +255,7 @@ build/libheif-$(LIBHEIF_VERSION).done: sources/libheif-$(LIBHEIF_VERSION).tar.gz
 	printf '%s\n' "$(LIBHEIF_SHA256)" > "$$stamp"
 
 .PHONY: wheel
-wheel: build/libheif-$(LIBHEIF_VERSION).done | build/venv
+wheel: build/libheif-$(LIBHEIF_VERSION).done build/example.heic | build/venv
 	# Prepare package files.
 	@set -euo pipefail; \
 	$(prepare_prefix) \
@@ -301,13 +294,32 @@ wheel: build/libheif-$(LIBHEIF_VERSION).done | build/venv
 	mkdir -p ../dist; \
 	wheel pack build/wheel/unpacked/* -d ../dist
 
-	# Test the installed wheel in a fresh temporary environment.
+	bash ../tests/check-wheel.sh "../dist/$$(basename build/wheel/*.whl)" build/example.heic "$$(uname -m)"
+
+build/example.heic: sources/libheif-$(LIBHEIF_VERSION).tar.gz
+	mkdir -p build
+	tar -xOf "$<" "libheif-$(LIBHEIF_VERSION)/examples/example.heic" > "$@"
+
+.PHONY: universal2 test-universal2
+universal2: build/venv
 	@set -euo pipefail; \
-	smoke_venv=$$(mktemp -d); \
-	trap 'rm -rf "$$smoke_venv"' EXIT; \
-	python3 -m venv "$$smoke_venv"; \
-	source "$$smoke_venv/bin/activate"; \
-	pip install "../dist/$$(basename build/wheel/*.whl)"; \
-	tar -xOf sources/libheif-$(LIBHEIF_VERSION).tar.gz \
-		"libheif-$(LIBHEIF_VERSION)/examples/example.heic" > build/example.heic; \
-	python ../tests/smoke.py build/example.heic
+	source build/venv/bin/activate; \
+	work=$$(mktemp -d); \
+	trap 'rm -rf "$$work"' EXIT; \
+	wheel unpack ../wheels/*_arm64.whl -d "$$work/arm64"; \
+	wheel unpack ../wheels/*_x86_64.whl -d "$$work/x86_64"; \
+	for binary in "$$work"/arm64/*/libheif_binary/{bin/*,lib/*.dylib}; do \
+		lipo -create "$$binary" "$$work/x86_64/$${binary#$$work/arm64/}" -output "$$binary"; \
+		lipo "$$binary" -verify_arch arm64; \
+		lipo "$$binary" -verify_arch x86_64; \
+		codesign --force --sign - "$$binary"; \
+	done; \
+	wheel pack "$$work"/arm64/* -d "$$work"; \
+	wheel tags --platform-tag macosx_11_0_universal2 "$$work"/*.whl; \
+	mkdir -p ../dist; \
+	cp "$$work"/*_universal2.whl ../dist/
+
+test-universal2: build/example.heic
+	# Run the compiler natively even under Rosetta. ARCHFLAGS selects the probe's target.
+	CC="arch -$(shell uname -m) $(CC)" \
+	arch -$(ARCH) /bin/bash ../tests/check-wheel.sh ../dist/*_universal2.whl "$<" $(ARCH)

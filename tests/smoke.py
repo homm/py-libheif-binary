@@ -28,7 +28,10 @@ assert (
     ctypes.cast(other.heif_get_version, ctypes.c_void_p).value
     == ctypes.cast(lib.heif_get_version, ctypes.c_void_p).value
 )
-if sys.platform == "darwin":
+if sys.platform == "win32":
+    assert (package / "lib/heif.lib").is_file()
+    assert lib._handle == ctypes.CDLL(str(package / "bin/libheif.dll"))._handle
+elif sys.platform == "darwin":
     version = libheif_binary.get_version_str()
     bundled = ctypes.CDLL(str(package / "lib" / f"libheif.{version}.dylib"))
     assert (
@@ -59,18 +62,19 @@ wrapped = subprocess.run(
     ["heif-enc", *arguments], stdout=subprocess.PIPE, stderr=subprocess.PIPE
 )
 native = subprocess.run(
-    [str(package / "bin" / "heif-enc"), *arguments],
+    [libheif_binary.get_executable("heif-enc"), *arguments],
     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
 )
 assert wrapped.returncode == native.returncode
 assert wrapped.stdout == native.stdout
 assert wrapped.stderr == native.stderr, (sys.executable, wrapped.stderr, native.stderr)
-subprocess.run(["libheif-link-cli"], check=True)
-for name in ("heif-enc", "heif-dec", "heif-info"):
-    executable = Path(shutil.which(name))
-    assert executable.is_symlink()
-    assert executable.resolve() == (package / "bin" / name).resolve()
-    subprocess.run([name, "--help"], check=True)
+if sys.platform != "win32":
+    subprocess.run(["libheif-link-cli"], check=True)
+    for name in ("heif-enc", "heif-dec", "heif-info"):
+        executable = Path(shutil.which(name))
+        assert executable.is_symlink()
+        assert executable.resolve() == (package / "bin" / name).resolve()
+        subprocess.run([name, "--help"], check=True)
 encoders = subprocess.check_output(
     ["heif-enc", "--list-encoders"], universal_newlines=True
 )

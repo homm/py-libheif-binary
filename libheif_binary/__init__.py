@@ -21,8 +21,12 @@ def get_build_config():
     """Return compiler and linker arguments for cffi.set_source()."""
     if sys.platform == "darwin":
         library = "heif." + get_version_str()
-    else:
+    elif sys.platform == "win32":
+        library = "heif"
+    elif sys.platform == "linux":
         library = ":libheif.so.1"
+    else:
+        raise OSError(f"Unsupported platform: {sys.platform}")
     return {
         "include_dirs": [str(PACKAGE_DIR / "include")],
         "library_dirs": [str(PACKAGE_DIR / "lib")],
@@ -34,6 +38,8 @@ def get_executable(name):
     """Return the absolute path to a bundled HEIF command."""
     if name not in EXECUTABLES:
         raise ValueError(f"Unknown HEIF command: {name}")
+    if sys.platform == "win32":
+        name += ".exe"
     return str(PACKAGE_DIR / "bin" / name)
 
 
@@ -41,31 +47,42 @@ def load_library():
     """Preload bundled libheif before importing a linked extension."""
     import ctypes
 
-    if sys.platform == "darwin":
+    if sys.platform == "win32":
+        return ctypes.CDLL(str(PACKAGE_DIR / "bin" / "libheif.dll"))
+    elif sys.platform == "darwin":
         path = PACKAGE_DIR / "lib" / f"libheif.{get_version_str()}.dylib"
-    else:
+    elif sys.platform == "linux":
         path = PACKAGE_DIR / "lib" / "libheif-loader.so"
+    else:
+        raise OSError(f"Unsupported platform: {sys.platform}")
     return ctypes.CDLL(str(path), mode=ctypes.RTLD_GLOBAL)
 
 
 def _run(name):
     executable = get_executable(name)
+    if sys.platform == "win32":
+        import subprocess
+        return subprocess.call([executable, *sys.argv[1:]])
+    # execv replaces this process, so the caller gets the native tool's exit status.
     os.execv(executable, [executable, *sys.argv[1:]])
 
 
 def heif_enc():
-    _run("heif-enc")
+    return _run("heif-enc")
 
 
 def heif_dec():
-    _run("heif-dec")
+    return _run("heif-dec")
 
 
 def heif_info():
-    _run("heif-info")
+    return _run("heif-info")
 
 
 def link_cli():
+    if sys.platform == "win32":
+        sys.exit("On Windows, run the native executables in libheif_binary/bin.")
+
     import sysconfig
     import tempfile
 
