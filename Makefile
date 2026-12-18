@@ -12,7 +12,7 @@ collect_dist:
 		--jq ".artifacts[] | select(.workflow_run.head_sha == \"$$sha\") | [.id, .name, .size_in_bytes] | @tsv" | \
 	while IFS=$$'\t' read -r artifact name size; do \
 		case "$$name" in \
-			*-manylinux_*.whl|*-musllinux_*.whl|*_universal2.whl) ;; \
+			*-manylinux_*.whl|*-musllinux_*.whl|*_universal2.whl|*-win_amd64.whl|*-win_arm64.whl) ;; \
 			*) continue ;; \
 		esac; \
 		if [ -e "dist/$$name" ]; then \

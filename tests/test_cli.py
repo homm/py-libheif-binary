@@ -9,6 +9,21 @@ import libheif_binary
 
 
 class ExecutableTest(unittest.TestCase):
+    def test_windows_executable_has_exe_suffix(self):
+        with patch.object(libheif_binary.sys, "platform", "win32"):
+            self.assertEqual(libheif_binary.get_executable("heif-enc"),
+                             str(libheif_binary.PACKAGE_DIR / "bin/heif-enc.exe"))
+
+    def test_windows_wrapper_waits_and_returns_exit_code(self):
+        with patch.object(libheif_binary.sys, "platform", "win32"), patch.object(
+            libheif_binary.sys, "argv", ["heif-info", "test image.heic"]
+        ), patch("subprocess.call", return_value=2) as run:
+            self.assertEqual(libheif_binary.heif_info(), 2)
+            run.assert_called_once_with([
+                str(libheif_binary.PACKAGE_DIR / "bin/heif-info.exe"),
+                "test image.heic",
+            ])
+
     def test_known_commands_return_absolute_paths_without_requiring_files(self):
         with tempfile.TemporaryDirectory() as directory:
             package = Path(directory).resolve()

@@ -26,6 +26,20 @@ class VersionTest(unittest.TestCase):
 
 
 class BuildConfigTest(unittest.TestCase):
+    def test_unsupported_platform_reports_its_name(self):
+        with patch.object(libheif_binary.sys, "platform", "freebsd14"):
+            with self.assertRaisesRegex(OSError, "freebsd14"):
+                libheif_binary.get_build_config()
+
+    def test_windows_config_links_heif_import_library(self):
+        package = libheif_binary.PACKAGE_DIR
+        with patch.object(libheif_binary.sys, "platform", "win32"):
+            self.assertEqual(libheif_binary.get_build_config(), {
+                "include_dirs": [str(package / "include")],
+                "library_dirs": [str(package / "lib")],
+                "libraries": ["heif"],
+            })
+
     def test_linux_config_uses_bundled_paths_and_exact_library_filename(self):
         package = Path("relative/libheif_binary").resolve()
         with patch.object(libheif_binary.sys, "platform", "linux"), patch.object(
@@ -56,6 +70,22 @@ class BuildConfigTest(unittest.TestCase):
 
 
 class LoadLibraryTest(unittest.TestCase):
+    def test_unsupported_platform_reports_its_name_without_loading(self):
+        with patch.object(libheif_binary.sys, "platform", "freebsd14"), patch.object(
+            ctypes, "CDLL"
+        ) as load:
+            with self.assertRaisesRegex(OSError, "freebsd14"):
+                libheif_binary.load_library()
+            load.assert_not_called()
+
+    def test_windows_loads_libheif_next_to_codec_dlls(self):
+        with patch.object(libheif_binary.sys, "platform", "win32"), patch.object(
+            ctypes, "CDLL"
+        ) as load:
+            self.assertIs(libheif_binary.load_library(), load.return_value)
+            dll = libheif_binary.PACKAGE_DIR / "bin/libheif.dll"
+            load.assert_called_once_with(str(dll))
+
     def setUp(self):
         platform = patch.object(libheif_binary.sys, "platform", "linux")
         platform.start()

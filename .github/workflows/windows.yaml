@@ -1,0 +1,49 @@
+name: Windows wheels
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: win_amd64, runner: windows-2022, arch: x64, msystem: CLANG64 }
+          - { platform: win_arm64, runner: windows-11-arm, arch: arm64, msystem: CLANGARM64 }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: curl tar make perl diffutils
+          pacboy: >-
+            toolchain:p cmake:p ninja:p llvm:p pkgconf:p zlib:p
+            ${{ matrix.arch == 'x64' && 'nasm:p' || '' }}
+      - name: Build and test wheel
+        shell: msys2 {0}
+        env:
+          PYTHON: ${{ steps.python.outputs.python-path }}
+        run: make -C windows wheel PLATFORM=${{ matrix.platform }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: dist/libheif_binary-*.whl
+          if-no-files-found: error
