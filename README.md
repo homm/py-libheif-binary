@@ -186,6 +186,22 @@ make -C windows PYTHON=/c/Python312/python.exe
 ```
 
 
+## Releases
+
+Run **Wheels** manually in GitHub Actions to build and test all platforms
+without publishing.
+
+For a release, push a new tag of the form `v<libheif version>.<revision>`.
+Use `LIBHEIF_VERSION` from `versions/libheif.env` and `REVISION` from `setup.py`.
+The same workflow builds, tests and attests four Linux wheels, one macOS
+universal2 wheel and two Windows wheels. It checks the files against the
+tag before publishing them to PyPI. The individual macOS builds are used
+only to produce the universal2 wheel.
+
+Configure the PyPI trusted publisher for `homm/py-libheif-binary`,
+workflow `Wheels.yaml` and GitHub environment `pypi`.
+
+
 ## Testing
 
 Install development dependencies and run lint and unit tests from the repository root:
