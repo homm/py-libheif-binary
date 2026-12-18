@@ -30,10 +30,11 @@ if [[ ! -f "$prefix/.done" || $(cat "$prefix/.done") != "$key" ]]; then
     source "$root/windows/codecs.sh"
     echo "$key" > "$prefix/.done"
 fi
-cp "$prefix"/licenses/* "$package/licenses/"
+cp "$prefix"/licenses/{x265,libde265,aom,libpng,libjpeg}-* "$package/licenses/"
 
 fetch libheif
-cmake -S libheif -B build/native -G Ninja --preset release-noplugins \
+cmake -S libheif -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DENABLE_PLUGIN_LOADING=OFF -DWITH_DAV1D=OFF -DWITH_SvtEnc=OFF -DWITH_RAV1E=OFF \
     -DCMAKE_INSTALL_PREFIX="$PWD/build/prefix" \
     -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_IGNORE_PATH="$prefix/lib/cmake/AOM" \
     -DX265_LIBRARY="$prefix/lib/libx265.dll.a" -DAOM_LIBRARY="$prefix/lib/libaom.dll.a" \
@@ -88,6 +89,6 @@ while (( ${#pending[@]} )); do
     done
 done
 
-for dll in "$prefix"/bin/*{x265,de265,aom,sharpyuv,png,jpeg}*.dll; do
+for dll in "$prefix"/bin/*{x265,de265,aom,png,jpeg}*.dll; do
     cmp "$dll" "$package/bin/${dll##*/}"
 done

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 
-for library in PNG JPEG libsharpyuv; do
+for library in PNG JPEG; do
     grep -F "Found $library:" "$1" || { echo "Missing $library" >&2; exit 1; }
 done
 for backend in x265 libde265 aomdec aomenc; do

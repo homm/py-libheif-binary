@@ -231,7 +231,7 @@ Use `examples/example.heic` from the pinned libheif source release.
 
 ## Bundled libraries and licenses
 
-The package includes `libheif`, `x265`, `libde265`, `libaom`, `libsharpyuv`,
+The package includes `libheif`, `x265`, `libde265`, `libaom`,
 `libpng` and `libjpeg-turbo`.
 
 | Format | Encoders | Decoders |
