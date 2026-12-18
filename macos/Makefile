@@ -320,4 +320,6 @@ universal2: build/venv
 	cp "$$work"/*_universal2.whl ../dist/
 
 test-universal2: build/example.heic
+	# Run the compiler natively even under Rosetta. ARCHFLAGS selects the probe's target.
+	CC="arch -$(shell uname -m) $(CC)" \
 	arch -$(ARCH) /bin/bash ../tests/check-wheel.sh ../dist/*_universal2.whl "$<" $(ARCH)

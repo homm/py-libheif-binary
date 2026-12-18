@@ -1,7 +1,6 @@
 name: Wheels
 
 on:
-  pull_request:
   workflow_dispatch:
   push:
     tags:
@@ -55,22 +54,14 @@ jobs:
         with:
           subject-path: dist/*.whl
 
-      - &python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-
-      - &convert
-        name: Convert build provenance for PyPI
+      - &save-bundle
+        name: Save provenance alongside the wheel
         shell: bash
         env:
           BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
-          PYTHONUTF8: '1'
         run: |
-          python -m pip install pypi-attestations
-          for package in dist/*.whl; do
-            python -m pypi_attestations convert --output-file "$package.slsa.attestation" "$BUNDLE"
-          done
+          wheel=(dist/*.whl)
+          cp "$BUNDLE" "${wheel[0]}.bundle"
 
       - &upload-wheel
         uses: actions/upload-artifact@v7
@@ -83,11 +74,11 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: dist/*.slsa.attestation
+          path: dist/*.whl.bundle
           if-no-files-found: error
 
   build-macos:
-    name: Build ${{ matrix.arch }}
+    name: Build macOS ${{ matrix.arch == 'x86_64' && 'amd64' || matrix.arch }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -147,14 +138,13 @@ jobs:
         run: make -C macos test-universal2 ARCH=x86_64
 
       - *attest
-      - *python
-      - *convert
+      - *save-bundle
       - *upload-wheel
       - *upload-provenance
 
   build-windows:
     permissions: *build-permissions
-    name: Build ${{ matrix.platform }}
+    name: Build Windows ${{ matrix.arch == 'x64' && 'amd64' || matrix.arch }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -185,36 +175,41 @@ jobs:
         run: make -C windows wheel PLATFORM=${{ matrix.platform }}
 
       - *attest
-      - *convert
+      - *save-bundle
       - *upload-wheel
       - *upload-provenance
 
-  publish:
-    name: Publish to PyPI
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
-    needs: [build-linux, merge-macos, build-windows]
+  check-release:
+    name: Check wheels and convert attestations
+    if: github.event_name != 'push' || github.ref_type != 'tag' || !github.event.created
+    needs: &wheel-jobs [build-linux, merge-macos, build-windows]
     runs-on: ubuntu-24.04
-    environment: pypi
-    permissions:
-      id-token: write
 
     steps:
-      - uses: actions/download-artifact@v8
+      - &download-wheels
+        uses: actions/download-artifact@v8
         with:
           pattern: 'libheif_binary-*'
-          path: dist
+          path: artifacts
           merge-multiple: true
           skip-decompress: true
 
-      - name: Check release files
+      - &check-files
+        name: Check release files
         shell: bash
         run: |
-          prefix="dist/libheif_binary-${GITHUB_REF_NAME#v}-py3-none"
-          wheels=(dist/*.whl)
+          wheels=(artifacts/*.whl)
           if [[ ${#wheels[@]} != 7 ]]; then
-              echo "Expected seven wheels in dist/ for $GITHUB_REF_NAME" >&2
+              echo "Expected seven wheels for $GITHUB_REF_NAME" >&2
               exit 1
           fi
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+              version=${GITHUB_REF_NAME#v}
+          else
+              version=${wheels[0]#artifacts/libheif_binary-}
+              version=${version%%-*}
+          fi
+          prefix="artifacts/libheif_binary-${version}-py3-none"
           expected=(
               "$prefix"-manylinux_*_{x86_64,aarch64}.whl
               "$prefix"-musllinux_1_2_{x86_64,aarch64}.whl
@@ -222,7 +217,7 @@ jobs:
               "$prefix"-win_{amd64,arm64}.whl
           )
           for wheel in "${expected[@]}"; do
-              for file in "$wheel" "$wheel.slsa.attestation"; do
+              for file in "$wheel" "$wheel.bundle"; do
                   if [[ ! -s "$file" ]]; then
                       echo "Missing or empty release file: $file" >&2
                       exit 1
@@ -230,4 +225,34 @@ jobs:
               done
           done
 
+      - &release-python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - &convert
+        name: Convert build provenance for PyPI
+        shell: bash
+        run: |
+          python -m pip install pypi-attestations
+          mkdir dist
+          for wheel in artifacts/*.whl; do
+            python -m pypi_attestations convert --output-file "dist/${wheel##*/}.slsa.attestation" "$wheel.bundle"
+            mv "$wheel" dist/
+          done
+
+  publish:
+    name: Publish to PyPI
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    needs: *wheel-jobs
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+
+    steps:
+      - *download-wheels
+      - *check-files
+      - *release-python
+      - *convert
       - uses: pypa/gh-action-pypi-publish@release/v1

@@ -246,6 +246,12 @@ installed package's `libheif_binary/licenses/` directory.
 
 ## Revisions
 
+### Revision 5
+
+- Add Windows wheels for AMD64 and ARM64.
+- Update libaom from 3.15.2 to 3.15.3.
+- Update libjpeg-turbo from 3.2.0 to 3.2.2.
+
 ### Revision 4
 
 - Disable x264.
