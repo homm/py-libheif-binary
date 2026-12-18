@@ -155,7 +155,17 @@ Build with Python (3.12 tested) and the Xcode command-line tools:
 make -C macos
 ```
 
-The wheel targets the current architecture.
+The wheel targets the current architecture. To merge two wheels of the same
+version, place the arm64 and x86_64 wheels in `wheels/` at the repository root.
+On Apple Silicon with Rosetta and a universal2 Python, run:
+
+```sh
+make -C macos universal2
+make -C macos test-universal2 ARCH=arm64
+make -C macos test-universal2 ARCH=x86_64
+```
+
+The test targets also work with an existing universal2 wheel in `dist/`.
 
 
 ## Testing
