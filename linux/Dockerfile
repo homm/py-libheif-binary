@@ -241,6 +241,8 @@ RUN --mount=type=cache,id=libheif-build-lock,target=/tmp/libheif-build-lock,shar
 # -------------------------------- build-libheif ---------------------------------------
 FROM build-base AS build-libheif
 
+RUN pip install --no-cache-dir cmake==3.31.6
+
 COPY versions/libheif.env /build/libheif.env
 
 RUN . /build/libheif.env \
@@ -264,8 +266,6 @@ COPY tests/check-configure.sh /tmp/
 RUN cmake --preset=release-noplugins \
         -DCMAKE_INSTALL_PREFIX=/usr/local \
         -DCMAKE_INSTALL_LIBDIR=lib \
-        -DWITH_JPEG_ENCODER=ON \
-        -DWITH_JPEG_DECODER=ON \
         .. 2>&1 | tee _configure.log \
     && bash /tmp/check-configure.sh _configure.log
 

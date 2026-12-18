@@ -95,8 +95,6 @@ build/libheif-$(LIBHEIF_VERSION).done: sources/libheif-$(LIBHEIF_VERSION).tar.gz
 		-DCMAKE_PREFIX_PATH="$$prefix" \
 		-DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local" \
 		-DCMAKE_INCLUDE_PATH="$$prefix/include/webp" \
-		-DWITH_JPEG_ENCODER=ON \
-		-DWITH_JPEG_DECODER=ON \
 		. 2>&1 | tee _configure.log; \
 	bash "$(abspath ../tests/check-configure.sh)" _configure.log; \
 	cmake --build build -j $(JOBS); \

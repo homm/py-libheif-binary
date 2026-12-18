@@ -238,7 +238,6 @@ The package includes `libheif`, `x265`, `libde265`, `libaom`, `libsharpyuv`,
 | --- | --- | --- |
 | HEVC / HEIC | x265 | libde265 |
 | AV1 / AVIF | libaom | libaom |
-| JPEG in HEIF | libjpeg-turbo | libjpeg-turbo |
 
 HEIC and AVIF support 8-, 10- and 12-bit encoding and decoding.
 

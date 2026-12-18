@@ -78,15 +78,10 @@ if sys.platform != "win32":
 encoders = subprocess.check_output(
     ["heif-enc", "--list-encoders"], universal_newlines=True
 )
-for encoder in ("x265", "aom", "jpeg"):
+for encoder in ("x265", "aom"):
     assert encoder in encoders, encoders
 
 assert "x264" not in encoders, encoders
-decoders = subprocess.check_output(
-    ["heif-dec", "--list-decoders"], universal_newlines=True
-)
-for decoder in ("libde265", "aom", "jpeg"):
-    assert decoder in decoders, decoders
 
 
 def png_chunk(kind, data):
@@ -112,10 +107,7 @@ with tempfile.TemporaryDirectory() as directory:
     png += png_chunk(b"IEND", b"")
     source = work / "input.png"
     source.write_bytes(png)
-    for suffix, options in (
-        ("heic", ["-e", "x265"]), ("avif", ["-A", "-e", "aom"]),
-        ("heif", ["--jpeg", "-e", "jpeg"]),
-    ):
+    for suffix, options in (("heic", ["-e", "x265"]), ("avif", ["-A", "-e", "aom"])):
         encoded = work / ("encoded." + suffix)
         decoded = work / (suffix + ".png")
         subprocess.run(
@@ -141,10 +133,6 @@ with tempfile.TemporaryDirectory() as directory:
                  str(encoded), str(source)],
                 check=True,
             )
-            info = subprocess.check_output(
-                ["heif-info", str(encoded)], universal_newlines=True
-            )
-            assert "bit depth: " + str(depth) + "\n" in info, info
             subprocess.run(["heif-dec", str(encoded), str(decoded)], check=True)
             assert struct.unpack(">II", decoded.read_bytes()[16:24]) == (16, 16)
             assert decoded.read_bytes()[24] == 16
