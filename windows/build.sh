@@ -36,6 +36,7 @@ fetch libheif
 cmake -S libheif -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DENABLE_PLUGIN_LOADING=OFF -DWITH_DAV1D=OFF -DWITH_SvtEnc=OFF -DWITH_RAV1E=OFF \
     -DCMAKE_INSTALL_PREFIX="$PWD/build/prefix" \
+    -DPKG_CONFIG_USE_CMAKE_PREFIX_PATH=ON \
     -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_IGNORE_PATH="$prefix/lib/cmake/AOM" \
     -DX265_LIBRARY="$prefix/lib/libx265.dll.a" -DAOM_LIBRARY="$prefix/lib/libaom.dll.a" \
     -DCMAKE_CXX_FLAGS_INIT="-include stdlib.h" \

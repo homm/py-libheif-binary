@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -eu
 
-for library in PNG JPEG; do
-    grep -F "Found $library:" "$1" || { echo "Missing $library" >&2; exit 1; }
-done
+grep -F "Found libpng, version" "$1" || { echo "Missing PNG" >&2; exit 1; }
+grep -F "Found JPEG:" "$1" || { echo "Missing JPEG" >&2; exit 1; }
 for backend in x265 libde265 aomdec aomenc; do
     grep -F "'$backend' as built-in backend" "$1" || { echo "Missing $backend" >&2; exit 1; }
 done

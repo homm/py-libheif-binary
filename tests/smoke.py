@@ -75,13 +75,13 @@ if sys.platform != "win32":
         assert executable.is_symlink()
         assert executable.resolve() == (package / "bin" / name).resolve()
         subprocess.run([name, "--help"], check=True)
-encoders = subprocess.check_output(
-    ["heif-enc", "--list-encoders"], universal_newlines=True
-)
-for encoder in ("x265", "aom"):
-    assert encoder in encoders, encoders
 
-assert "x264" not in encoders, encoders
+for encoder, options in (("x265", []), ("aom", ["-A"])):
+    encoders = subprocess.check_output(
+        ["heif-enc", *options, "--list-encoders"], universal_newlines=True
+    )
+    assert encoder in encoders, encoders
+    assert "x264" not in encoders, encoders
 
 
 def png_chunk(kind, data):

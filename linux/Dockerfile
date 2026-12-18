@@ -263,6 +263,7 @@ WORKDIR /src/build
 COPY tests/check-configure.sh /tmp/
 
 RUN cmake -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CXX_FLAGS=-Wno-error=maybe-uninitialized \
         -DENABLE_PLUGIN_LOADING=OFF \
         -DWITH_DAV1D=OFF \
         -DWITH_SvtEnc=OFF \

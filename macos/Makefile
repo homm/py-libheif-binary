@@ -57,7 +57,7 @@ build/venv: sources/nasm-$(NASM_VERSION).zip venv.env
 	source "$@/bin/activate"; \
 	unzip -p "$<" "nasm-$(NASM_VERSION)/nasm" > "$@/bin/nasm"; \
 	chmod +x "$@/bin/nasm"; \
-	pip install cmake==$(CMAKE_VERSION) delocate==$(DELOCATE_VERSION) wheel==$(WHEEL_VERSION); \
+	pip install cmake==$(CMAKE_VERSION) pkgconf==$(PKGCONF_VERSION) delocate==$(DELOCATE_VERSION) wheel==$(WHEEL_VERSION); \
 	touch "$@"
 
 include codecs.mk
@@ -88,6 +88,10 @@ build/libheif-$(LIBHEIF_VERSION).done: sources/libheif-$(LIBHEIF_VERSION).tar.gz
         $(addsuffix .done,$(DEPENDENCY_PREFIXES)) | build/venv
 	@$(prepare) \
 	$(prepare_prefix) \
+	zlib_version=$$(sed -n 's/^#define ZLIB_VERSION "\([^"]*\)"/\1/p' "$$(xcrun --show-sdk-path)/usr/include/zlib.h"); \
+	export PKG_CONFIG_PATH="$$prefix/../libpng-$(LIBPNG_VERSION)/lib/pkgconfig"; \
+	printf 'Name: zlib\nDescription: macOS SDK zlib\nVersion: %s\nLibs: -lz\n' \
+		"$$zlib_version" > "$$PKG_CONFIG_PATH/zlib.pc"; \
 	cmake -B build \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DENABLE_PLUGIN_LOADING=OFF \
